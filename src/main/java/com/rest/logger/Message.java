@@ -4,15 +4,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class JsonMessage {
+public class Message {
     private String event;
     private final Map<String, Object> keys;
     private Throwable cause;
-    public JsonMessage() {
+    public Message() {
         this.keys = new LinkedHashMap<>();
     }
 
-    public JsonMessage withEvent(String value) {
+    public Message withEvent(String value) {
         this.event = value;
         return this;
     }
@@ -21,22 +21,22 @@ public class JsonMessage {
         return this.event;
     }
 
-    public JsonMessage withKey(String key, Object value) {
+    public Message withKey(String key, Object value) {
         this.keys.put(key, value);
         return this;
     }
 
-    public JsonMessage withMap(String key, Map<String, Object> value) {
+    public Message withMap(String key, Map<String, Object> value) {
         this.keys.put(key, value);
         return this;
     }
 
-    public JsonMessage withList(String key, List<Object> value) {
+    public Message withList(String key, List<Object> value) {
         this.keys.put(key, value);
         return this;
     }
 
-    public JsonMessage withThrowable(Throwable throwble) {
+    public Message withThrowable(Throwable throwble) {
         this.cause = throwble;
         return this;
     }

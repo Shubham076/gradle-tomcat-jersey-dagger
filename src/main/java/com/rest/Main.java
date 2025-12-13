@@ -4,168 +4,165 @@ import com.rest.config.AppConfig;
 import com.rest.config.JerseyConfig;
 import com.rest.config.LoggingConfig;
 import com.rest.di.AppComponent;
-import com.rest.logger.JsonLogger;
-import com.rest.resources.ErrorResource;
+import com.rest.logger.AppLogger;
+import com.rest.routes.ErrorResource;
 import org.apache.catalina.Context;
-import org.apache.catalina.LifecycleException;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.tomcat.util.descriptor.web.ErrorPage;
 import org.glassfish.jersey.servlet.ServletContainer;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
 
     static {
-        // Optionally remove existing handlers attached to the JUL root logger
+        // Bridge JUL → SLF4J (Tomcat uses JUL internally)
         SLF4JBridgeHandler.removeHandlersForRootLogger();
-
-        // Bridge JUL to SLF4J
         SLF4JBridgeHandler.install();
     }
-    private static final JsonLogger log = new JsonLogger(Main.class);
+
+    private static final AppLogger log = new AppLogger(Main.class);
+    private static ExecutorService requestExecutor;
 
     public static void main(String[] args) throws Exception {
-
-        // Initialize Dagger
+        // Initialize DI
         AppComponent appComponent = AppComponent.create();
-        log.info(msg -> msg
-            .withEvent("Dagger component initialized")
-            .withKey("status", "success")
-        );
-
         AppConfig config = appComponent.appConfig();
         LoggingConfig.configure(config.logging);
         int port = config.server.port;
 
-        // Create Tomcat instance
+        // Create Tomcat
         Tomcat tomcat = new Tomcat();
         tomcat.setPort(port);
-        tomcat.getConnector(); // Trigger connector creation
+
+        // Force connector creation early
+        Connector connector = tomcat.getConnector();
+
+        // Configure virtual threads
+        configureVirtualThreads(connector);
+
+        // Register shutdown hook
         registerShutdownHook(tomcat, config);
 
-        // Configure virtual threads for the connector
-        configureVirtualThreads(tomcat.getConnector());
-        log.info(msg -> msg
-            .withEvent("Virtual threads configured for request handling")
-            .withKey("status", "success")
-        );
-
-        // Create context
+        // Root context
         Context context = tomcat.addContext("", "/tmp");
 
-        // Add Jersey servlet
+        // Jersey
         JerseyConfig jerseyConfig = new JerseyConfig(appComponent);
         Tomcat.addServlet(context, "jersey", new ServletContainer(jerseyConfig));
         context.addServletMappingDecoded("/*", "jersey");
+
+        // Error handling
         configureErrorHandling(context);
-        
-        log.info(msg -> msg
-            .withEvent("Jersey configured with Dagger DI and Auth Filter")
-            .withKey("status", "success")
-        );
+
         // Start server
         tomcat.start();
 
-        log.info((msg) -> msg
-                .withEvent("🎉 Server started successfully!")
+        log.info(msg -> msg
+                .withEvent("Server started successfully")
                 .withKey("host", "localhost")
                 .withKey("port", port)
         );
 
+        // Block main thread
         tomcat.getServer().await();
     }
 
     private static void configureVirtualThreads(Connector connector) {
-        // Use virtual thread executor for handling requests
-        var executor = Executors.newVirtualThreadPerTaskExecutor();
-        connector.getProtocolHandler().setExecutor(executor);
+        requestExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        connector.getProtocolHandler().setExecutor(requestExecutor);
+
+        log.info(msg -> msg
+                .withEvent("Virtual threads enabled")
+                .withKey("executor", "virtual")
+        );
     }
 
     private static void configureErrorHandling(Context context) {
-        // Add error handler servlet
         Tomcat.addServlet(context, "errorHandler", new ErrorResource());
         context.addServletMappingDecoded("/error", "errorHandler");
 
-        // Configure error pages
-//        ErrorPage error500 = new ErrorPage();
-//        error500.setErrorCode(500);
-//        error500.setLocation("/error");
-//        context.addErrorPage(error500);
-//
         ErrorPage error404 = new ErrorPage();
         error404.setErrorCode(404);
         error404.setLocation("/error");
         context.addErrorPage(error404);
 
-        // Catch-all for exceptions
         ErrorPage errorException = new ErrorPage();
         errorException.setExceptionType("java.lang.Throwable");
         errorException.setLocation("/error");
         context.addErrorPage(errorException);
 
-        log.info(msg -> msg
-            .withEvent("Custom JSON error handler configured")
-            .withKey("status", "success")
-        );
+        log.info(msg -> msg.withEvent("Custom JSON error handler configured"));
     }
 
+    // -------------------------
+    // Graceful shutdown
+    // -------------------------
+
     private static void registerShutdownHook(Tomcat tomcat, AppConfig config) {
+
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+
             log.info(msg -> msg
-                .withEvent("Shutdown signal received")
-                .withKey("action", "stopping server")
-                .withKey("status", "in_progress")
+                    .withEvent("Shutdown signal received")
+                    .withKey("phase", "init")
             );
 
             try {
-                tomcat.getConnector().pause();
+                // Stop accepting new requests
+                Connector connector = tomcat.getConnector();
+                connector.pause();
+
                 log.info(msg -> msg
-                    .withEvent("Server paused")
-                    .withKey("status", "paused")
-                    .withKey("detail", "no new requests accepted")
+                        .withEvent("Connector paused")
+                        .withKey("status", "no_new_requests")
                 );
 
-                // Use configured grace period
-                long gracePeriod = config.server.shutdownGracePeriodMs;
+                // Fixed grace period
+                long grace = config.server.shutdownGracePeriodMs;
                 log.info(msg -> msg
-                    .withEvent("Waiting for in-flight requests")
-                    .withKey("grace_period_ms", gracePeriod)
+                        .withEvent("Grace period started")
+                        .withKey("grace_period_ms", grace)
                 );
-                Thread.sleep(gracePeriod);
 
+                Thread.sleep(grace);
+
+                // Shutdown executor
+                if (requestExecutor != null) {
+                    requestExecutor.shutdown();
+                    requestExecutor.awaitTermination(5, TimeUnit.SECONDS);
+
+                    log.info(msg -> msg
+                            .withEvent("Request executor shutdown")
+                            .withKey("status", "terminated")
+                    );
+                }
+
+                // Stop & destroy Tomcat
                 tomcat.stop();
-                log.info(msg -> msg
-                    .withEvent("Tomcat stopped")
-                    .withKey("status", "stopped")
-                );
-
                 tomcat.destroy();
-                log.info(msg -> msg
-                    .withEvent("Tomcat destroyed")
-                    .withKey("status", "destroyed")
-                );
 
                 log.info(msg -> msg
-                    .withEvent("Server shutdown complete")
-                    .withKey("status", "shutdown_complete")
+                        .withEvent("Shutdown complete")
+                        .withKey("status", "success")
                 );
 
-            } catch (LifecycleException e) {
-                log.error(msg -> msg
-                    .withEvent("Error during shutdown")
-                    .withKey("error", e.getMessage())
-                    .withKey("status", "error")
-                );
             } catch (InterruptedException e) {
-                log.warn(msg -> msg
-                    .withEvent("Shutdown interrupted")
-                    .withKey("status", "interrupted")
-                );
                 Thread.currentThread().interrupt();
+                log.warn(msg -> msg
+                        .withEvent("Shutdown interrupted")
+                );
+            } catch (Exception e) {
+                log.error(msg -> msg
+                        .withEvent("Shutdown failed")
+                        .withKey("error", e.getMessage())
+                );
             }
+
         }, "shutdown-hook"));
     }
 }

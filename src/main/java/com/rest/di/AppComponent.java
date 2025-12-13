@@ -1,7 +1,9 @@
 package com.rest.di;
 import com.rest.config.AppConfig;
+import com.rest.graphql.GraphQLProvider;
 import com.rest.services.UserService;
 import dagger.Component;
+import graphql.GraphQL;
 import jakarta.inject.Singleton;
 
 @Singleton
@@ -10,6 +12,8 @@ public interface AppComponent {
     UserService userService();
 
     AppConfig appConfig();
+
+    GraphQLProvider graphqlProvider();
 
     @Component.Builder
     interface Builder {

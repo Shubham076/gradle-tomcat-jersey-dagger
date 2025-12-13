@@ -66,9 +66,6 @@ public class AuthFilter implements ContainerRequestFilter, ContainerResponseFilt
             abortWithUnauthorized(requestContext, "invalid or expired token");
             return;
         }
-
-        // Token is valid, request proceeds
-        System.out.println("✅ Request authorized with token: " + token);
     }
 
     private boolean isValidToken(String token) {

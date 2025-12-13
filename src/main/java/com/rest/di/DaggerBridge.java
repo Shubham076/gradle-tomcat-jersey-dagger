@@ -1,6 +1,7 @@
 package com.rest.di;
 
 import com.rest.config.AppConfig;
+import com.rest.graphql.GraphQLProvider;
 import com.rest.services.UserService;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 
@@ -26,7 +27,7 @@ public class DaggerBridge extends AbstractBinder {
     protected void configure() {
         // Bind UserService from Dagger to Jersey's HK2
         bind(appComponent.userService()).to(UserService.class);
-
         bind(appComponent.appConfig()).to(AppConfig.class);
+        bind(appComponent.graphqlProvider()).to(GraphQLProvider.class);
     }
 }

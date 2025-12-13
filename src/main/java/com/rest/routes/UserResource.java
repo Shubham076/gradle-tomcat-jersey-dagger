@@ -1,4 +1,4 @@
-package com.rest.resources;
+package com.rest.routes;
 
 import com.rest.models.User;
 import com.rest.services.UserService;

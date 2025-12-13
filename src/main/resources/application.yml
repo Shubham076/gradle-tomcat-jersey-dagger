@@ -7,5 +7,7 @@ auth:
 
 logging:
   level: INFO
-  format: JSON
+  format: PLAIN
   pattern: "%d{yyyy-MM-dd'T'HH:mm:ss.SSS'Z'} [%thread] %-5level %logger{36} - %msg %kvp%n"
+  loggers:
+    org.apache.coyote.http11.Http11NioProtocol: INFO

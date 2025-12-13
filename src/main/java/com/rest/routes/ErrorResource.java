@@ -1,6 +1,7 @@
-package com.rest.resources;
+package com.rest.routes;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rest.logger.AppLogger;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,6 +15,7 @@ import java.io.PrintWriter;
 public class ErrorResource extends HttpServlet {
 
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    final AppLogger logger = new AppLogger(ErrorResource.class);
 
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
@@ -25,7 +27,9 @@ public class ErrorResource extends HttpServlet {
         String message = (String) request.getAttribute("jakarta.servlet.error.message");
         Throwable throwable = (Throwable) request.getAttribute("jakarta.servlet.error.exception");
         String requestUri = (String) request.getAttribute("jakarta.servlet.error.request_uri");
-
+        logger.info(m -> m.withEvent("exception caught")
+                .withThrowable(throwable)
+        );
         // Default values
         if (statusCode == null) {
             statusCode = 500;

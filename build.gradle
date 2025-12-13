@@ -1,6 +1,8 @@
 plugins {
     id 'java'
     id 'application'
+    // GraphQL Java Codegen
+    id 'com.netflix.dgs.codegen' version "8.1.0"
 }
 
 group = 'com.rest'
@@ -44,6 +46,12 @@ dependencies {
     implementation 'org.slf4j:jul-to-slf4j:2.0.9'
 
 
+    // Core GraphQL engine
+    implementation 'com.graphql-java:graphql-java:21.5'
+
+    // Schema files + resolver auto-wiring
+    implementation 'com.graphql-java-kickstart:graphql-java-tools:13.0.3'
+
     // Test Dependencies
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -66,4 +74,14 @@ tasks.named('jar') {
 
 test {
     useJUnitPlatform()
+}
+
+tasks.generateJava {
+    schemaPaths = ["${projectDir}/src/main/resources/graphql"]
+    packageName = "com.rest.models.graphql"
+    generateDataTypes = true
+    typeMapping = [
+            "JSON" : "java.util.Map<String, Object>",
+            "Long" : "java.lang.Long"
+    ]
 }
