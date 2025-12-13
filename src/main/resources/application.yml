@@ -1,0 +1,11 @@
+server:
+  port: ${PORTS:8080}
+
+auth:
+  enabled: true
+  tokenMinLength: 5
+
+logging:
+  level: INFO
+  format: JSON
+  pattern: "%d{yyyy-MM-dd'T'HH:mm:ss.SSS'Z'} [%thread] %-5level %logger{36} - %msg %kvp%n"
