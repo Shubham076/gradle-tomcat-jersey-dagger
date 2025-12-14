@@ -11,11 +11,11 @@ import jakarta.inject.Inject;
 @Path("/api/v1/users")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-public class UserResource {
+public class UserRoute {
     private final UserService userService;
 
     @Inject
-    public UserResource(UserService userService) {
+    public UserRoute(UserService userService) {
         this.userService = userService;
     }
 

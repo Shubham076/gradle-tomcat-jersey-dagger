@@ -1,67 +1,80 @@
 package com.rest.graphql;
 
+import com.rest.graphql.resolvers.BookResolver;
 import graphql.GraphQL;
+import graphql.kickstart.tools.SchemaParserBuilder;
 import graphql.schema.GraphQLSchema;
+import graphql.kickstart.tools.SchemaParser;
+import jakarta.inject.Inject;
 
-import graphql.schema.idl.RuntimeWiring;
-import graphql.schema.idl.SchemaGenerator;
-import graphql.schema.idl.SchemaParser;
-import graphql.schema.idl.TypeDefinitionRegistry;
-
-import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 
 public class GraphQLProvider {
+    static final String FOLDER_NAME = "graphql";
+    private final BookResolver bookResolver;
 
-    public GraphQLProvider() {}
-
-    public List<File> findGraphqlSchemaFiles(String folderPath) throws URISyntaxException {
-        List<File> graphqlFiles = new ArrayList<>();
-
-        // 1. Get the URL for the folder from the classpath
-        URL folderUrl = getClass().getClassLoader().getResource(folderPath);
-
-        if (folderUrl == null) {
-            System.err.println("Error: folder path not found in classpath: " + folderPath);
-            return graphqlFiles;
-        }
-
-        // 2. Convert the URL to a File object
-        Path path = Paths.get(folderUrl.toURI());
-        if (Files.exists(path) && Files.isDirectory(path)) {
-            try (Stream<Path> stream = Files.list(path)) {
-                stream.forEach(p -> {
-                    String filename = p.getFileName().toString();
-                    if (!Files.isDirectory(p) && filename.endsWith(".graphql")) {
-                        graphqlFiles.add(p.toFile());
-                    }
-                });
-            } catch (IOException e) {
-                System.err.println("Error listing directory: " + e.getMessage());
-            }
-        }
-        return graphqlFiles;
+    @Inject
+    public GraphQLProvider(BookResolver bookResolver) {
+        this.bookResolver = bookResolver;
     }
 
-    public GraphQL getGraphQL() throws URISyntaxException {
-        List<File> files = findGraphqlSchemaFiles("graphql");
-        TypeDefinitionRegistry registry = new TypeDefinitionRegistry();
-        SchemaParser schemaParser = new SchemaParser();
+    public List<String> findGraphqlSchemaFiles() throws IOException, URISyntaxException {
+        List<String> graphqlSchemaFilenames = new ArrayList<>();
+        URL folderUrl = getClass().getClassLoader().getResource(FOLDER_NAME);
 
-        for (File f:  files) {
-            registry.merge(schemaParser.parse(f));
+        if (folderUrl == null) {
+            System.err.println("Error: folder path not found in classpath: " + FOLDER_NAME);
+            return graphqlSchemaFilenames;
         }
-        RuntimeWiring wiring = RuntimeWiring.newRuntimeWiring().build();
-        GraphQLSchema schema = new SchemaGenerator().makeExecutableSchema(registry, wiring);
+
+        URI uri = folderUrl.toURI();
+
+        // Check if we're running from JAR or filesystem
+        if (uri.getScheme().equals("jar")) {
+            // Running from JAR
+            try (FileSystem fileSystem = FileSystems.newFileSystem(uri, Collections.emptyMap())) {
+                Path path = fileSystem.getPath(FOLDER_NAME);
+                try (Stream<Path> walk = Files.walk(path, 1)) {
+                    walk.filter(p -> !Files.isDirectory(p))
+                            .filter(p -> p.toString().endsWith(".graphql"))
+                            .forEach(p -> {
+                                    graphqlSchemaFilenames.add(p.getFileName().toString());
+                            });
+                }
+            }
+        } else {
+            // Running from filesystem (development)
+            Path path = Paths.get(uri);
+            try (Stream<Path> walk = Files.walk(path, 1)) {
+                walk.filter(p -> !Files.isDirectory(p))
+                        .filter(p -> p.toString().endsWith(".graphql"))
+                        .forEach(p -> {
+                                graphqlSchemaFilenames.add(p.getFileName().toString());
+                        });
+            }
+        }
+
+        return graphqlSchemaFilenames;
+    }
+
+    public GraphQL getGraphQL() throws URISyntaxException, IOException {
+        List<String> filesNames = findGraphqlSchemaFiles();
+        SchemaParserBuilder builder = SchemaParser.newParser();
+        builder.resolvers(bookResolver);
+        // Parse each schema content
+        for (String name : filesNames) {
+            builder.files(FOLDER_NAME + "/" +  name);
+        }
+
+        GraphQLSchema schema = builder.build().makeExecutableSchema();
         return GraphQL.newGraphQL(schema).build();
     }
 }

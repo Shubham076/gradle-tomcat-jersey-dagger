@@ -2,8 +2,12 @@ package com.rest.di;
 
 import com.rest.config.AppConfig;
 import com.rest.graphql.GraphQLProvider;
+import com.rest.graphql.resolvers.BookResolver;
 import com.rest.services.UserService;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 /**
  * Bridge between Dagger and Jersey's HK2 DI system.
@@ -25,9 +29,36 @@ public class DaggerBridge extends AbstractBinder {
 
     @Override
     protected void configure() {
-        // Bind UserService from Dagger to Jersey's HK2
-        bind(appComponent.userService()).to(UserService.class);
-        bind(appComponent.appConfig()).to(AppConfig.class);
-        bind(appComponent.graphqlProvider()).to(GraphQLProvider.class);
+        // Bind UserService from Dagger to Jersey's HK2 manual
+//        bind(appComponent.appConfig()).to(AppConfig.class);
+//        bind(appComponent.graphqlProvider()).to(GraphQLProvider.class);
+//        bind(appComponent.bookResolver()).to(BookResolver.class);
+//        bind(appComponent.userService()).to(UserService.class);
+
+        // Auto-discover and bind all methods from AppComponent
+        for (Method method : AppComponent.class.getDeclaredMethods()) {
+            // Skip builder methods and static methods
+            if (shouldSkipMethod(method)) {
+                continue;
+            }
+
+            try {
+                Object instance = method.invoke(appComponent);
+                Class<?> returnType = method.getReturnType();
+                bind(instance).to((Class)returnType);
+            } catch (Exception e) {
+                System.err.println("Failed to bind: " + method.getName() + " - " + e.getMessage());
+            }
+        }
+    }
+
+    private boolean shouldSkipMethod(Method method) {
+        String methodName = method.getName();
+        return  methodName.equals("build") ||
+                methodName.equals("create") ||
+                methodName.equals("hashCode") ||
+                methodName.equals("equals") ||
+                methodName.equals("toString") ||
+                Modifier.isStatic(method.getModifiers());
     }
 }

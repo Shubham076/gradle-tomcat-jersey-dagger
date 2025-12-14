@@ -48,7 +48,7 @@ public class AuthFilter implements ContainerRequestFilter, ContainerResponseFilt
 
         // Check if header exists
         if (authHeader == null || authHeader.isEmpty()) {
-            abortWithUnauthorized(requestContext, "Missing Authorization header");
+            abortWithUnauthorized(requestContext, "missing authorization header");
             return;
         }
 

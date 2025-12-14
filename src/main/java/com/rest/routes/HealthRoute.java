@@ -8,7 +8,7 @@ import jakarta.ws.rs.core.Response;
 
 @Path("/health")
 @Produces(MediaType.APPLICATION_JSON)
-public class HealthResource {
+public class HealthRoute {
 
     @GET
     public Response health() {

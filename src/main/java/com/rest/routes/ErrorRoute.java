@@ -12,10 +12,10 @@ import java.io.PrintWriter;
 /**
  * Custom error handler that returns JSON instead of HTML error pages
  */
-public class ErrorResource extends HttpServlet {
+public class ErrorRoute extends HttpServlet {
 
     private static final ObjectMapper objectMapper = new ObjectMapper();
-    final AppLogger logger = new AppLogger(ErrorResource.class);
+    final AppLogger logger = new AppLogger(ErrorRoute.class);
 
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)

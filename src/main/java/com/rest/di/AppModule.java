@@ -3,6 +3,7 @@ package com.rest.di;
 import com.rest.config.AppConfig;
 import com.rest.config.AppConfigLoader;
 import com.rest.graphql.GraphQLProvider;
+import com.rest.graphql.resolvers.BookResolver;
 import com.rest.services.UserService;
 import dagger.Module;
 import dagger.Provides;
@@ -24,9 +25,8 @@ public class AppModule {
         return AppConfigLoader.load();
     }
 
-    @Provides
     @Singleton
-    public GraphQLProvider providesGraphQLProvider() {
-        return new GraphQLProvider();
+    public GraphQLProvider providesGraphQLProvider(BookResolver resolver) {
+        return new GraphQLProvider(resolver);
     }
 }

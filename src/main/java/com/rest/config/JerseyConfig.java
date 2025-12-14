@@ -6,10 +6,10 @@ import com.rest.filters.AuthFilter;
 import com.rest.filters.RequestLogger;
 import com.rest.exceptions.NotFound;
 import com.rest.exceptions.InternalServer;
-import com.rest.routes.GraphQLResource;
+import com.rest.routes.GraphQLRoute;
 import com.rest.logger.AppLogger;
-import com.rest.routes.HealthResource;
-import com.rest.routes.UserResource;
+import com.rest.routes.HealthRoute;
+import com.rest.routes.UserRoute;
 import org.glassfish.jersey.server.ResourceConfig;
 
 import java.util.List;
@@ -33,9 +33,9 @@ public class JerseyConfig extends ResourceConfig {
         register(new DaggerBridge(appComponent));
 
         // Register resources
-        register(UserResource.class);
-        register(HealthResource.class);
-        register(GraphQLResource.class);
+        register(UserRoute.class);
+        register(HealthRoute.class);
+        register(GraphQLRoute.class);
 
         logRegisteredResources();
     }

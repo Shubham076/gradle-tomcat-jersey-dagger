@@ -1,7 +1,6 @@
 package com.rest.exceptions;
 
 import com.rest.logger.AppLogger;
-import com.rest.routes.ErrorResource;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;

@@ -5,7 +5,7 @@ import com.rest.config.JerseyConfig;
 import com.rest.config.LoggingConfig;
 import com.rest.di.AppComponent;
 import com.rest.logger.AppLogger;
-import com.rest.routes.ErrorResource;
+import com.rest.routes.ErrorRoute;
 import org.apache.catalina.Context;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
@@ -83,7 +83,7 @@ public class Main {
     }
 
     private static void configureErrorHandling(Context context) {
-        Tomcat.addServlet(context, "errorHandler", new ErrorResource());
+        Tomcat.addServlet(context, "errorHandler", new ErrorRoute());
         context.addServletMappingDecoded("/error", "errorHandler");
 
         ErrorPage error404 = new ErrorPage();
